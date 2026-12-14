@@ -43,6 +43,11 @@ body {
 .dashboard-quick-links a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px; color: var(--admin-colorText); border: 1px solid var(--admin-colorBorderSecondary); border-radius: 6px; }
 .dashboard-quick-links a:hover { background: var(--admin-colorPrimaryBg); color: #1677ff; }
 .dashboard-latest { overflow-x: auto; }
+.visitor-card-layout { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.visitor-card-canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 12px; box-shadow: 0 12px 32px rgba(8, 22, 48, 0.18); }
+.visitor-card-canvas[hidden] { display: none; }
+.visitor-card-empty { display: grid; place-items: center; aspect-ratio: 16 / 10; border: 1px dashed var(--admin-colorBorder); border-radius: 12px; background: var(--admin-colorFillAlter); }
+.visitor-card-alert { margin-bottom: 16px; }
 .markdown-editor { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; line-height: 1.7; }
 .markdown-preview { margin-bottom: 24px; overflow-wrap: anywhere; }
 .markdown-preview img { max-width: 100%; height: auto; }
@@ -84,7 +89,7 @@ body {
 .media-grid .ant-card-cover img { width: 100%; height: 100%; object-fit: cover; }
 .media-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; min-width: 0; }
 .media-actions .ant-typography { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1100px) { .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-sections { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-sections { grid-template-columns: 1fr; } .visitor-card-layout { grid-template-columns: 1fr; } }
 @media (max-width: 850px) { .profile-grid { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .dashboard-grid { grid-template-columns: 1fr; } .admin-page-heading { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 600px) { .setting-nav-row { grid-template-columns: 1fr auto; } .setting-nav-row .ant-form-item:nth-child(2) { grid-column: 1; } .setting-nav-remove { grid-column: 2; grid-row: 1; } }

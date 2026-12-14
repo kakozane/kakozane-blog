@@ -5,3 +5,5 @@ minimumReleaseAgeExclude:
 # Sass 使用自带编译器，无需运行可选原生 watcher 的安装脚本。
 allowBuilds:
   '@parcel/watcher': false
+  # jsPDF 间接依赖 core-js，其安装脚本只打印赞助信息。
+  'core-js': false

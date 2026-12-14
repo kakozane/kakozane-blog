@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'tags', lazy: async () => { const Terms = (await import('../pages/Terms')).default; return { Component: () => <Terms kind="tags" /> } } },
       { path: 'users', lazy: async () => ({ Component: (await import('../pages/Users')).default }) },
       { path: 'profile', lazy: async () => ({ Component: (await import('../pages/Profile')).default }) },
+      { path: 'visitor-card', lazy: async () => ({ Component: (await import('../pages/VisitorCard')).default }) },
       { path: 'comments', lazy: async () => ({ Component: (await import('../pages/Comments')).default }) },
       { path: 'media', lazy: async () => ({ Component: (await import('../pages/Media')).default }) },
       { path: 'friends', lazy: async () => ({ Component: (await import('../pages/Friends')).default }) },

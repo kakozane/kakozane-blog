@@ -13,6 +13,7 @@ export const adminMenu: MenuDataItem[] = [
   { key: 'community', name: '读者互动', icon: <CommentOutlined />, children: [
     { path: '/comments', name: '评论审核' },
     { path: '/users', name: '用户管理' },
+    { path: '/visitor-card', name: '访客卡片' },
   ] },
   { key: 'site', name: '站点管理', icon: <AppstoreOutlined />, children: [
     { path: '/media', name: '媒体库' },
