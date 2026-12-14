@@ -8,6 +8,19 @@
 
 ---
 
+## v2.7.0（2026-12-14）· 小版本
+
+### 新增
+- **独立 Node 无头渲染服务（`renderer/`）**（`5e488cf`）：新增独立子项目 `renderer/`（Express + `puppeteer-core` + `font-noto-cjk`），通过无头 Chromium 渲染卡片 HTML 并统一输出 2x 高清 PNG 与 A4 横版矢量 PDF，提供容器健康检查与外网请求拦截。
+- **Go 队列 Worker 与服务端卡片管理**（`5e488cf`）：新增数据库迁移 `024_visitor_cards.sql`，统一使用后端 Go HTML 模板渲染冬日主题与斜向 SVG 防伪水印，接入 Redis 队列（`queue:visitor_cards`）和双 Worker 异步出图，新文件暂存本地磁盘 `uploads/visitor-cards/`（`media_data` 持久卷）并自动清理旧版本，注册与修改昵称自动触发更新，补齐前后台鉴权下载接口与 Swagger 文档。
+- **后台服务端模板配置与用户发放管理**（`5e488cf`）：升级后台「访客卡片」页面，在保留本地 Canvas 模式的同时新增「服务端模板与发放（Node 生成）」，支持背景图挑选/上传、同一套服务端 HTML 实时缩放预览、Node 真实校对（PNG + A4 PDF）与单人/全员队列发放。
+- **博客前台个人中心展示与导出**（`5e488cf`）：在 `/account` 新增「我的冬日访客卡片」区块，支持 SSR 预加载、生成中自动轮询刷新、手动触发生成/更新，以及高清 PNG 图片与 A4 打印版 PDF 下载。
+
+### 部署与流水线
+- **编排与自动发布适配**（`5e488cf`）：更新 `compose.yaml`、`compose.dev.yaml`、`compose.prod.yaml`、`deploy/compose.yaml`、`deploy/release.sh`、`scripts/plan-release.py`、`scripts/check-release.py` 与 `.github/workflows/release.yaml`，纳入 `renderer` 服务构建、健康检查与镜像版本追踪。
+
+---
+
 ## v2.6.0（2026-12-14）· 小版本
 
 ### 新增
