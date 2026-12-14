@@ -18,12 +18,13 @@ var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,64}$`)
 var ErrRegistrationRateLimited = errors.New("registration rate limited")
 
 type UserService struct {
-	repo  *repository.UserRepository
-	email *RegistrationEmail
+	repo     *repository.UserRepository
+	roleRepo *repository.RoleRepository
+	email    *RegistrationEmail
 }
 
-func NewUserService(repo *repository.UserRepository, email *RegistrationEmail) *UserService {
-	return &UserService{repo: repo, email: email}
+func NewUserService(repo *repository.UserRepository, roleRepo *repository.RoleRepository, email *RegistrationEmail) *UserService {
+	return &UserService{repo: repo, roleRepo: roleRepo, email: email}
 }
 
 func (s *UserService) List(ctx context.Context, page, pageSize int, query string) ([]model.User, int64, error) {
@@ -36,9 +37,15 @@ func (s *UserService) List(ctx context.Context, page, pageSize int, query string
 func (s *UserService) Create(ctx context.Context, input model.UserInput) (model.User, error) {
 	input.Username = strings.ToLower(strings.TrimSpace(input.Username))
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
-	if !usernamePattern.MatchString(input.Username) || !validDisplayName(input.DisplayName) || (input.Role != "reader" && input.Role != "admin") {
+	if !usernamePattern.MatchString(input.Username) || !validDisplayName(input.DisplayName) {
 		return model.User{}, ErrInvalidInput
 	}
+	role, legacyRole, err := s.resolveRole(ctx, input.RoleID, input.Role)
+	if err != nil {
+		return model.User{}, err
+	}
+	input.RoleID = role.ID
+	input.Role = legacyRole
 	hash, err := password.Hash(input.Password)
 	if err != nil {
 		return model.User{}, ErrInvalidInput
@@ -76,10 +83,45 @@ func (s *UserService) Register(ctx context.Context, input model.RegistrationInpu
 
 func (s *UserService) Update(ctx context.Context, id int64, input model.UserUpdate) (model.User, error) {
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
-	if id < 1 || !validDisplayName(input.DisplayName) || (input.Role != "reader" && input.Role != "admin") || (input.Status != "active" && input.Status != "disabled") {
+	if id < 1 || !validDisplayName(input.DisplayName) || (input.Status != "active" && input.Status != "disabled") {
 		return model.User{}, ErrInvalidInput
 	}
-	return s.repo.Update(ctx, id, input)
+	role, legacyRole, err := s.resolveRole(ctx, input.RoleID, input.Role)
+	if err != nil {
+		return model.User{}, err
+	}
+	input.RoleID = role.ID
+	input.Role = legacyRole
+	return s.repo.Update(ctx, id, input, role.Code)
+}
+
+func (s *UserService) resolveRole(ctx context.Context, roleID int64, legacyRole string) (model.Role, string, error) {
+	if s.roleRepo == nil {
+		return model.Role{}, "", ErrInvalidInput
+	}
+	var role model.Role
+	var err error
+	switch {
+	case roleID > 0:
+		role, err = s.roleRepo.ByID(ctx, roleID)
+	case legacyRole == "admin":
+		role, err = s.roleRepo.ByCode(ctx, model.RoleSuperAdmin)
+	case legacyRole == "reader":
+		role, err = s.roleRepo.ByCode(ctx, model.RoleReader)
+	default:
+		return model.Role{}, "", ErrInvalidInput
+	}
+	if errors.Is(err, repository.ErrNotFound) {
+		return model.Role{}, "", ErrInvalidInput
+	}
+	if err != nil {
+		return model.Role{}, "", err
+	}
+	resolvedLegacy := "reader"
+	if role.CanAccessAdmin {
+		resolvedLegacy = "admin"
+	}
+	return role, resolvedLegacy, nil
 }
 
 func (s *UserService) UpdateProfile(ctx context.Context, id int64, displayName string) (model.User, error) {

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kakozane/kakozane-blog/api/internal/model"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -19,6 +20,12 @@ type User struct {
 	DisplayName    string
 	PasswordHash   string
 	Role           string
+	RoleID         int64
+	RoleCode       string
+	RoleName       string
+	CanAccessAdmin bool
+	IsSuperAdmin   bool
+	Permissions    []string
 	Status         string
 	SessionVersion int
 }
@@ -33,17 +40,52 @@ func NewAuthRepository(db *sql.DB, redisClient *redis.Client) *AuthRepository {
 }
 
 func (r *AuthRepository) FindByUsername(ctx context.Context, username string) (User, error) {
-	var user User
-	err := r.db.QueryRowContext(ctx, "SELECT id, username, display_name, password_hash, role, status, session_version FROM users WHERE username = ?", username).
-		Scan(&user.ID, &user.Username, &user.DisplayName, &user.PasswordHash, &user.Role, &user.Status, &user.SessionVersion)
-	return user, err
+	return r.findUser(ctx, "u.username = ?", username)
 }
 
 func (r *AuthRepository) FindByID(ctx context.Context, id int64) (User, error) {
+	return r.findUser(ctx, "u.id = ?", id)
+}
+
+func (r *AuthRepository) findUser(ctx context.Context, where string, arg any) (User, error) {
 	var user User
-	err := r.db.QueryRowContext(ctx, "SELECT id, username, display_name, password_hash, role, status, session_version FROM users WHERE id = ?", id).
-		Scan(&user.ID, &user.Username, &user.DisplayName, &user.PasswordHash, &user.Role, &user.Status, &user.SessionVersion)
-	return user, err
+	err := r.db.QueryRowContext(ctx, `
+		SELECT u.id, u.username, u.display_name, u.password_hash, u.role,
+		       COALESCE(u.role_id, 0), COALESCE(r.code, ''), COALESCE(r.name, ''),
+		       COALESCE(r.can_access_admin, CASE WHEN u.role = 'admin' THEN 1 ELSE 0 END),
+		       u.status, u.session_version
+		FROM users u
+		LEFT JOIN roles r ON r.id = u.role_id
+		WHERE `+where, arg).
+		Scan(&user.ID, &user.Username, &user.DisplayName, &user.PasswordHash, &user.Role, &user.RoleID, &user.RoleCode, &user.RoleName, &user.CanAccessAdmin, &user.Status, &user.SessionVersion)
+	if err != nil {
+		return User{}, err
+	}
+	if user.RoleCode == "" {
+		if user.Role == "admin" {
+			user.RoleCode = model.RoleSuperAdmin
+			user.RoleName = "超级管理员"
+			user.CanAccessAdmin = true
+		} else {
+			user.RoleCode = model.RoleReader
+			user.RoleName = "普通读者"
+			user.CanAccessAdmin = false
+		}
+	}
+	user.IsSuperAdmin = user.RoleCode == model.RoleSuperAdmin
+	switch {
+	case user.IsSuperAdmin:
+		user.Permissions = model.AllPermissions()
+	case user.RoleID > 0 && user.CanAccessAdmin:
+		perms, err := loadRolePermissions(ctx, r.db, user.RoleID)
+		if err != nil {
+			return User{}, err
+		}
+		user.Permissions = perms
+	default:
+		user.Permissions = []string{}
+	}
+	return user, nil
 }
 
 // 同一账号在前台、后台各保留一个会话。Lua 保证并发登录时替换是原子的。

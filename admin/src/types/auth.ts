@@ -7,7 +7,10 @@ export interface AdminUser {
   id: number
   username: string
   displayName: string
-  role: 'admin'
+  role: string
+  roleId: number
+  roleName: string
+  isSuperAdmin: boolean
   permissions: string[]
 }
 

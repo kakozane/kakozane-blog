@@ -177,7 +177,7 @@ func userError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrEmailUnavailable):
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "邮件暂时无法发送，请稍后重试"})
 	case errors.Is(err, service.ErrInvalidInput):
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请检查账号、昵称、密码和身份"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请检查账号、昵称、密码和角色"})
 	case errors.Is(err, service.ErrInvalidCredentials):
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "原密码错误"})
 	case errors.Is(err, service.ErrRegistrationRateLimited):
@@ -187,7 +187,7 @@ func userError(c *gin.Context, err error) {
 	case errors.Is(err, repository.ErrNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "用户不存在"})
 	case errors.Is(err, repository.ErrLastAdmin):
-		c.JSON(http.StatusConflict, gin.H{"error": "不能禁用最后一位管理员"})
+		c.JSON(http.StatusConflict, gin.H{"error": "不能禁用或降级最后一位超级管理员"})
 	default:
 		slog.Error("user request failed", "error", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "服务暂不可用"})

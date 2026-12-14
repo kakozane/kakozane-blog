@@ -44,7 +44,7 @@ func TestVerifiedRegistration(t *testing.T) {
 	prefix := "mailtest" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	repo := repository.NewUserRepository(db, client)
 	sender := NewRegistrationEmail(client, "", "")
-	s := NewUserService(repo, sender)
+	s := NewUserService(repo, nil, sender)
 	input := model.RegistrationInput{UserInput: model.UserInput{Username: prefix, DisplayName: "Email test", Password: "test-password-123", Role: "admin"}, Email: prefix + "@example.com", Code: "123456"}
 	key := "register:email:" + emailDigest(input.Email) + ":code"
 	defer db.ExecContext(ctx, "DELETE FROM users WHERE username IN (?, ?, ?)", prefix, prefix+"b", prefix+"c")

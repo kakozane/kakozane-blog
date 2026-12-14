@@ -73,7 +73,7 @@ func (h *AuthHandler) ssoStatus(c *gin.Context, scope string) {
 		return
 	}
 	// 提示只包含公开账号信息，不把后台权限列表传给前台。
-	c.JSON(http.StatusOK, gin.H{"user": profile(user, service.ScopeFront), "canLogin": scope == service.ScopeAdmin || user.Role == "admin"})
+	c.JSON(http.StatusOK, gin.H{"user": profile(user, service.ScopeFront), "canLogin": scope == service.ScopeAdmin || user.CanAccessAdmin})
 }
 
 func (h *AuthHandler) ssoTicket(c *gin.Context, scope string) {

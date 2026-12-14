@@ -49,7 +49,7 @@ func (s *AuthService) Login(ctx context.Context, username, secret, scope string)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return repository.User{}, "", err
 	}
-	if err != nil || user.Status != "active" || !password.Verify(secret, user.PasswordHash) || (scope == ScopeAdmin && user.Role != "admin") {
+	if err != nil || user.Status != "active" || !password.Verify(secret, user.PasswordHash) || (scope == ScopeAdmin && !user.CanAccessAdmin) {
 		if err := s.repo.RecordFailedLogin(ctx, username); err != nil {
 			return repository.User{}, "", err
 		}
@@ -102,7 +102,7 @@ func (s *AuthService) CurrentUser(ctx context.Context, scope, token string) (rep
 	if err != nil {
 		return repository.User{}, err
 	}
-	if user.Status != "active" || user.SessionVersion != version || (scope == ScopeAdmin && user.Role != "admin") {
+	if user.Status != "active" || user.SessionVersion != version || (scope == ScopeAdmin && !user.CanAccessAdmin) {
 		return repository.User{}, ErrUnauthenticated
 	}
 	return user, nil

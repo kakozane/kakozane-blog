@@ -92,7 +92,7 @@ func run() error {
 		os.Remove(credentialsPath)
 		return err
 	}
-	if _, err := db.ExecContext(ctx, "INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, ?, ?)", "admin", "Kakozane", hash, "admin"); err != nil {
+	if _, err := db.ExecContext(ctx, "INSERT INTO users (username, display_name, password_hash, role, role_id) VALUES (?, ?, ?, ?, (SELECT id FROM roles WHERE code = 'super_admin' LIMIT 1))", "admin", "Kakozane", hash, "admin"); err != nil {
 		os.Remove(credentialsPath)
 		return err
 	}

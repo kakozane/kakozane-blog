@@ -20,7 +20,7 @@ func (s *AuthService) IssueSSOTicket(ctx context.Context, sourceScope, sourceTok
 	if user.ID != expectedUserID {
 		return "", ErrConflict
 	}
-	if targetScope == ScopeAdmin && user.Role != "admin" {
+	if targetScope == ScopeAdmin && !user.CanAccessAdmin {
 		return "", ErrForbidden
 	}
 	ticket, err := randomAuthToken()
@@ -54,7 +54,7 @@ func (s *AuthService) ExchangeSSOTicket(ctx context.Context, ticket, scope, orig
 	if user.Status != "active" || user.SessionVersion != value.Version {
 		return repository.User{}, "", ErrUnauthenticated
 	}
-	if scope == ScopeAdmin && user.Role != "admin" {
+	if scope == ScopeAdmin && !user.CanAccessAdmin {
 		return repository.User{}, "", ErrForbidden
 	}
 	token, err := s.newSession(ctx, scope, user)

@@ -48,7 +48,10 @@ func (r *UserRepository) List(ctx context.Context, page, pageSize int, query str
 	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users"+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := r.db.QueryContext(ctx, "SELECT id, username, display_name, role, status, created_at, updated_at FROM users"+where+" ORDER BY id DESC LIMIT ? OFFSET ?", append(args, pageSize, (page-1)*pageSize)...)
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT u.id, u.username, u.display_name, u.role, COALESCE(u.role_id, 0), COALESCE(r.code, ''), COALESCE(r.name, ''), u.status, u.created_at, u.updated_at
+		FROM users u
+		LEFT JOIN roles r ON r.id = u.role_id`+where+" ORDER BY u.id DESC LIMIT ? OFFSET ?", append(args, pageSize, (page-1)*pageSize)...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -56,9 +59,10 @@ func (r *UserRepository) List(ctx context.Context, page, pageSize int, query str
 	items := []model.User{}
 	for rows.Next() {
 		var item model.User
-		if err := rows.Scan(&item.ID, &item.Username, &item.DisplayName, &item.Role, &item.Status, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.Username, &item.DisplayName, &item.Role, &item.RoleID, &item.RoleCode, &item.RoleName, &item.Status, &item.CreatedAt, &item.UpdatedAt); err != nil {
 			return nil, 0, err
 		}
+		fillFallbackRole(&item)
 		items = append(items, item)
 	}
 	return items, total, rows.Err()
@@ -66,12 +70,20 @@ func (r *UserRepository) List(ctx context.Context, page, pageSize int, query str
 
 func (r *UserRepository) ByID(ctx context.Context, id int64) (model.User, error) {
 	var item model.User
-	err := r.db.QueryRowContext(ctx, "SELECT id, username, display_name, role, status, created_at, updated_at FROM users WHERE id = ?", id).
-		Scan(&item.ID, &item.Username, &item.DisplayName, &item.Role, &item.Status, &item.CreatedAt, &item.UpdatedAt)
+	err := r.db.QueryRowContext(ctx, `
+		SELECT u.id, u.username, u.display_name, u.role, COALESCE(u.role_id, 0), COALESCE(r.code, ''), COALESCE(r.name, ''), u.status, u.created_at, u.updated_at
+		FROM users u
+		LEFT JOIN roles r ON r.id = u.role_id
+		WHERE u.id = ?`, id).
+		Scan(&item.ID, &item.Username, &item.DisplayName, &item.Role, &item.RoleID, &item.RoleCode, &item.RoleName, &item.Status, &item.CreatedAt, &item.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.User{}, ErrNotFound
 	}
-	return item, err
+	if err != nil {
+		return model.User{}, err
+	}
+	fillFallbackRole(&item)
+	return item, nil
 }
 
 func (r *UserRepository) Create(ctx context.Context, input model.UserInput, hash string) (model.User, error) {
@@ -83,7 +95,22 @@ func (r *UserRepository) CreateRegistered(ctx context.Context, input model.UserI
 }
 
 func (r *UserRepository) create(ctx context.Context, input model.UserInput, hash string, email any) (model.User, error) {
-	result, err := r.db.ExecContext(ctx, "INSERT INTO users (username, display_name, password_hash, role, email, email_verified_at) VALUES (?, ?, ?, ?, ?, IF(? IS NULL, NULL, CURRENT_TIMESTAMP))", input.Username, input.DisplayName, hash, input.Role, email, email)
+	var roleID any
+	if input.RoleID > 0 {
+		roleID = input.RoleID
+	} else {
+		var resolved int64
+		targetCode := model.RoleReader
+		if input.Role == "admin" {
+			targetCode = model.RoleSuperAdmin
+		}
+		if err := r.db.QueryRowContext(ctx, "SELECT id FROM roles WHERE code = ? LIMIT 1", targetCode).Scan(&resolved); err == nil {
+			roleID = resolved
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return model.User{}, err
+		}
+	}
+	result, err := r.db.ExecContext(ctx, "INSERT INTO users (username, display_name, password_hash, role, role_id, email, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, IF(? IS NULL, NULL, CURRENT_TIMESTAMP))", input.Username, input.DisplayName, hash, input.Role, roleID, email, email)
 	if err != nil {
 		return model.User{}, err
 	}
@@ -94,7 +121,7 @@ func (r *UserRepository) create(ctx context.Context, input model.UserInput, hash
 	return r.ByID(ctx, id)
 }
 
-func (r *UserRepository) Update(ctx context.Context, id int64, input model.UserUpdate) (model.User, error) {
+func (r *UserRepository) Update(ctx context.Context, id int64, input model.UserUpdate, targetRoleCode string) (model.User, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return model.User{}, err
@@ -104,20 +131,25 @@ func (r *UserRepository) Update(ctx context.Context, id int64, input model.UserU
 	if err != nil {
 		return model.User{}, err
 	}
-	if activeAdmins[id] && len(activeAdmins) == 1 && (input.Role != "admin" || input.Status != "active") {
+	if activeAdmins[id] && len(activeAdmins) == 1 && (targetRoleCode != model.RoleSuperAdmin || input.Status != "active") {
 		return model.User{}, ErrLastAdmin
 	}
+	var currentRoleID int64
 	var currentRole, currentStatus string
-	if err := tx.QueryRowContext(ctx, "SELECT role, status FROM users WHERE id = ? FOR UPDATE", id).Scan(&currentRole, &currentStatus); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(role_id, 0), role, status FROM users WHERE id = ? FOR UPDATE", id).Scan(&currentRoleID, &currentRole, &currentStatus); errors.Is(err, sql.ErrNoRows) {
 		return model.User{}, ErrNotFound
 	} else if err != nil {
 		return model.User{}, err
 	}
 	bump := 0
-	if currentRole != input.Role || currentStatus != input.Status {
+	if currentRoleID != input.RoleID || currentRole != input.Role || currentStatus != input.Status {
 		bump = 1
 	}
-	result, err := tx.ExecContext(ctx, "UPDATE users SET display_name = ?, role = ?, status = ?, session_version = session_version + ? WHERE id = ?", input.DisplayName, input.Role, input.Status, bump, id)
+	var roleID any
+	if input.RoleID > 0 {
+		roleID = input.RoleID
+	}
+	result, err := tx.ExecContext(ctx, "UPDATE users SET display_name = ?, role = ?, role_id = ?, status = ?, session_version = session_version + ? WHERE id = ?", input.DisplayName, input.Role, roleID, input.Status, bump, id)
 	if err := affected(result, err); err != nil {
 		return model.User{}, err
 	}
@@ -176,8 +208,13 @@ func (r *UserRepository) Delete(ctx context.Context, id int64) error {
 }
 
 func lockActiveAdmins(ctx context.Context, tx *sql.Tx) (map[int64]bool, error) {
-	// Lock all active admins so concurrent updates and deletes preserve at least one.
-	rows, err := tx.QueryContext(ctx, "SELECT id FROM users WHERE role = 'admin' AND status = 'active' FOR UPDATE")
+	// 锁定所有活跃的超级管理员，防止并发操作误禁用或删除最后一个超级管理员。
+	rows, err := tx.QueryContext(ctx, `
+		SELECT u.id
+		FROM users u
+		LEFT JOIN roles r ON r.id = u.role_id
+		WHERE u.status = 'active' AND (r.code = 'super_admin' OR (u.role_id IS NULL AND u.role = 'admin'))
+		FOR UPDATE`)
 	if err != nil {
 		return nil, err
 	}
@@ -191,4 +228,17 @@ func lockActiveAdmins(ctx context.Context, tx *sql.Tx) (map[int64]bool, error) {
 		ids[id] = true
 	}
 	return ids, rows.Err()
+}
+
+func fillFallbackRole(item *model.User) {
+	if item.RoleCode != "" {
+		return
+	}
+	if item.Role == "admin" {
+		item.RoleCode = model.RoleSuperAdmin
+		item.RoleName = "超级管理员"
+		return
+	}
+	item.RoleCode = model.RoleReader
+	item.RoleName = "普通读者"
 }

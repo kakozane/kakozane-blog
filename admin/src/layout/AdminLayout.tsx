@@ -6,7 +6,7 @@ import { Link, Outlet, useLoaderData, useLocation, useNavigate } from 'react-rou
 import { useSessionGuard } from '../hooks/use-session-guard'
 import { useAdminTheme } from '../theme/AdminTheme'
 import type { AdminUser } from '../types/auth'
-import { adminMenu, adminPageName } from '../router/menu'
+import { adminPageName, filterAdminMenu } from '../router/menu'
 import { publicPreviewOrigin } from '../lib/preview-origin'
 
 export default function AdminLayout() {
@@ -31,7 +31,7 @@ export default function AdminLayout() {
       siderWidth={224}
       contentWidth="Fluid"
       menu={{ locale: false, defaultOpenAll: true }}
-      route={{ path: '/', routes: adminMenu }}
+      route={{ path: '/', routes: filterAdminMenu(user) }}
       location={{ pathname: location.pathname }}
       menuHeaderRender={(_, dom) => <Link to="/">{dom}</Link>}
       menuItemRender={(item, defaultDom) => <Link to={item.path ?? '/'}>{defaultDom}</Link>}
@@ -44,10 +44,12 @@ export default function AdminLayout() {
         title: user.displayName,
         style: { backgroundColor: '#1677ff' },
         render: (_, dom) => <Dropdown menu={{ items: [
+          { key: 'role', label: `当前角色：${user.roleName}`, disabled: true },
+          { type: 'divider' },
           { key: '/profile', label: '个人设置', icon: <UserOutlined /> },
           { type: 'divider' },
           { key: '/logout', label: '退出登录', icon: <LogoutOutlined />, danger: true },
-        ], onClick: ({ key }) => navigate(key) }} trigger={['click']}><button className="admin-account" type="button" aria-label="账号菜单">{dom}</button></Dropdown>,
+        ], onClick: ({ key }) => { if (key.startsWith('/')) navigate(key) } }} trigger={['click']}><button className="admin-account" type="button" aria-label="账号菜单">{dom}</button></Dropdown>,
       }}
       footerRender={false}
     >

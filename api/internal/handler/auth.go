@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/kakozane/kakozane-blog/api/internal/config"
+	"github.com/kakozane/kakozane-blog/api/internal/model"
 	"github.com/kakozane/kakozane-blog/api/internal/repository"
 	"github.com/kakozane/kakozane-blog/api/internal/service"
 )
@@ -110,10 +111,76 @@ func (h *AuthHandler) RequireAdmin(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "认证暂不可用"})
 		return
 	}
+	c.Set("adminUser", user)
 	c.Set("adminUserID", user.ID)
 	c.Set("userID", user.ID)
 	c.Set("auditUsername", user.Username)
 	c.Next()
+}
+
+func (h *AuthHandler) RequirePermission(required ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, exists := c.Get("adminUser")
+		user, ok := raw.(repository.User)
+		if !exists || !ok {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "请先登录管理后台"})
+			return
+		}
+		if user.IsSuperAdmin || hasAnyPermission(user.Permissions, required) {
+			c.Next()
+			return
+		}
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "当前角色没有该菜单权限"})
+	}
+}
+
+func (h *AuthHandler) RequireMonitorLogPermission() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		raw, exists := c.Get("adminUser")
+		user, ok := raw.(repository.User)
+		if !exists || !ok {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "请先登录管理后台"})
+			return
+		}
+		if user.IsSuperAdmin {
+			c.Next()
+			return
+		}
+		var allowed bool
+		switch c.Query("kind") {
+		case "login":
+			allowed = hasAnyPermission(user.Permissions, []string{model.PermMenuMonitorLoginLogs})
+		case "operation":
+			allowed = hasAnyPermission(user.Permissions, []string{model.PermMenuMonitorOperationLogs})
+		case "request":
+			allowed = hasAnyPermission(user.Permissions, []string{model.PermMenuMonitorRequestLogs})
+		default:
+			allowed = hasAnyPermission(user.Permissions, []string{
+				model.PermMenuMonitorLoginLogs,
+				model.PermMenuMonitorOperationLogs,
+				model.PermMenuMonitorRequestLogs,
+			})
+		}
+		if !allowed {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "当前角色没有该日志权限"})
+			return
+		}
+		c.Next()
+	}
+}
+
+func hasAnyPermission(held, required []string) bool {
+	if len(required) == 0 {
+		return true
+	}
+	for _, want := range required {
+		for _, got := range held {
+			if got == want {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (h *AuthHandler) RequireFront(c *gin.Context) {
@@ -228,8 +295,15 @@ func cookieValue(c *gin.Context, scope string) string {
 func profile(user repository.User, scope string) gin.H {
 	result := gin.H{"id": user.ID, "username": user.Username, "displayName": user.DisplayName}
 	if scope == service.ScopeAdmin {
-		result["role"] = "admin"
-		result["permissions"] = []string{"admin:access"}
+		perms := user.Permissions
+		if perms == nil {
+			perms = []string{}
+		}
+		result["role"] = user.RoleCode
+		result["roleId"] = user.RoleID
+		result["roleName"] = user.RoleName
+		result["isSuperAdmin"] = user.IsSuperAdmin
+		result["permissions"] = perms
 	}
 	return result
 }

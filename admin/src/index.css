@@ -48,6 +48,13 @@ body {
 .visitor-card-canvas[hidden] { display: none; }
 .visitor-card-empty { display: grid; place-items: center; aspect-ratio: 16 / 10; border: 1px dashed var(--admin-colorBorder); border-radius: 12px; background: var(--admin-colorFillAlter); }
 .visitor-card-alert { margin-bottom: 16px; }
+.role-desc { margin-top: 4px; color: var(--admin-colorTextSecondary); font-size: 12px; }
+.role-permissions-section { margin-bottom: 20px; }
+.role-permissions-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.role-permissions-alert { margin-bottom: 12px; }
+.role-permissions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.role-permission-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.role-modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
 .markdown-editor { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; line-height: 1.7; }
 .markdown-preview { margin-bottom: 24px; overflow-wrap: anywhere; }
 .markdown-preview img { max-width: 100%; height: auto; }
@@ -91,7 +98,7 @@ body {
 .media-actions .ant-typography { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dashboard-sections { grid-template-columns: 1fr; } .visitor-card-layout { grid-template-columns: 1fr; } }
 @media (max-width: 850px) { .profile-grid { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .dashboard-grid { grid-template-columns: 1fr; } .admin-page-heading { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 700px) { .dashboard-grid { grid-template-columns: 1fr; } .admin-page-heading { align-items: flex-start; flex-direction: column; } .role-permissions-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .setting-nav-row { grid-template-columns: 1fr auto; } .setting-nav-row .ant-form-item:nth-child(2) { grid-column: 1; } .setting-nav-remove { grid-column: 2; grid-row: 1; } }
 
 

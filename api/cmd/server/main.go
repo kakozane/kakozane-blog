@@ -86,7 +86,10 @@ func run() error {
 	contentRepo := repository.NewContentRepository(db)
 	eventService := service.NewEventService(repository.NewEventRepository(redisClient))
 	contentService := service.NewContentService(contentRepo, eventService)
-	userService := service.NewUserService(repository.NewUserRepository(db, redisClient), service.NewRegistrationEmail(redisClient, cfg.Mail.ResendAPIKey, cfg.Mail.From))
+	userRepo := repository.NewUserRepository(db, redisClient)
+	roleRepo := repository.NewRoleRepository(db)
+	userService := service.NewUserService(userRepo, roleRepo, service.NewRegistrationEmail(redisClient, cfg.Mail.ResendAPIKey, cfg.Mail.From))
+	roleService := service.NewRoleService(roleRepo)
 	commentService := service.NewCommentService(repository.NewCommentRepository(db, redisClient), contentRepo, repository.NewAuthRepository(db, redisClient))
 	likeService := service.NewLikeService(repository.NewLikeRepository(db), contentRepo)
 	friendService := service.NewFriendService(repository.NewFriendRepository(db))
@@ -119,7 +122,7 @@ func run() error {
 
 	server := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Server.Port)),
-		Handler:           router.New(cfg.Server.SwaggerEnabled, handler.NewHealthHandler(healthService), handler.NewAuthHandler(authService, cfg.Auth.SSOSites), handler.NewContentHandler(contentService), handler.NewUserHandler(userService), handler.NewCommentHandler(commentService), handler.NewLikeHandler(likeService, authService), handler.NewEventHandler(eventService), handler.NewFriendHandler(friendService), handler.NewProjectHandler(projectService), handler.NewPageHandler(pageService), handler.NewSayHandler(sayService), handler.NewMediaHandler(mediaService), handler.NewSiteHandler(siteService), handler.NewFeedHandler(feedService, sayService), passwordTransport, handler.NewMonitorHandler(monitorService)),
+		Handler:           router.New(cfg.Server.SwaggerEnabled, handler.NewHealthHandler(healthService), handler.NewAuthHandler(authService, cfg.Auth.SSOSites), handler.NewContentHandler(contentService), handler.NewUserHandler(userService), handler.NewRoleHandler(roleService), handler.NewCommentHandler(commentService), handler.NewLikeHandler(likeService, authService), handler.NewEventHandler(eventService), handler.NewFriendHandler(friendService), handler.NewProjectHandler(projectService), handler.NewPageHandler(pageService), handler.NewSayHandler(sayService), handler.NewMediaHandler(mediaService), handler.NewSiteHandler(siteService), handler.NewFeedHandler(feedService, sayService), passwordTransport, handler.NewMonitorHandler(monitorService)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
