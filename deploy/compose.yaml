@@ -1,6 +1,20 @@
 # GitHub Actions 构建镜像，服务器只拉取和运行；数据库由 /opt/blog-infra 管理。
 name: blog-production
 services:
+  renderer:
+    image: ${ACR_REGISTRY:?}/${ACR_NAMESPACE:?}/blog-renderer:${RENDERER_IMAGE_TAG:?}
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      HOST: 0.0.0.0
+      RENDERER_CONCURRENCY: 2
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   api:
     # 等待在途请求结束并冲刷审计日志。
     stop_grace_period: 20s
@@ -10,6 +24,9 @@ services:
       GIN_MODE: release
       BLOG_CONFIG_PATH: /etc/blog/config.yaml
       BLOG_MEDIA_DIRECTORY: /data/uploads
+      BLOG_RENDERER_URL: http://renderer:3002
+    depends_on:
+      renderer: {condition: service_healthy}
     volumes:
       - ./config.yaml:/etc/blog/config.yaml:ro
       - media_data:/data/uploads

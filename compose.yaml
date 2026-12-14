@@ -1,5 +1,21 @@
 # 只编排博客应用；MySQL 和 Redis 复用本机已经运行的容器。
 services:
+  renderer:
+    build:
+      context: ./renderer
+    init: true
+    environment:
+      PORT: "3002"
+      HOST: "0.0.0.0"
+      RENDERER_CONCURRENCY: "2"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
   api:
     # 等待在途请求结束并冲刷审计日志。
     stop_grace_period: 20s
@@ -16,6 +32,10 @@ services:
       BLOG_MYSQL_HOST: host.docker.internal
       BLOG_REDIS_ADDRESS: host.docker.internal:6379
       BLOG_MEDIA_DIRECTORY: /data/uploads
+      BLOG_RENDERER_URL: http://renderer:3002
+    depends_on:
+      renderer:
+        condition: service_healthy
 
   web:
     # React Router SSR 需要一个持续运行的 Node 服务。

@@ -5,11 +5,12 @@ import { Link, useLoaderData } from "react-router";
 import { SiteHeader } from "../../../layouts/site-header";
 import { SiteFooter } from "../../../layouts/site-footer";
 import { changePassword, updateProfile } from "../api/auth";
+import { VisitorCardSection } from "../components/visitor-card-section";
 import { contentLabel, contentPath } from "../../articles/lib/content-path";
 import { formatDate } from "../../../shared/lib/date";
 
 export default function Account() {
-  const { user, likes } = useLoaderData<typeof loadAccount>();
+  const { user, likes, visitorCard } = useLoaderData<typeof loadAccount>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -59,6 +60,10 @@ export default function Account() {
             <button disabled={busy} type="submit">保存昵称</button>
           </form>
         </section>
+        <VisitorCardSection
+          currentDisplayName={user.displayName || user.username}
+          initialState={visitorCard}
+        />
         <section aria-labelledby="account-likes-title" id="liked">
           <h2 id="account-likes-title">我喜欢的内容{likes && <span className="account-likes-count ml-2 text-muted-foreground text-[length:var(--text-copy-14)] font-normal">{likes.total}</span>}</h2>
           {likes === null ? <p className="account-likes-empty text-muted-foreground text-[length:var(--text-copy-14)]">暂时无法读取喜欢的内容，请稍后刷新。</p> : likes.items.length === 0 ? <p className="account-likes-empty text-muted-foreground text-[length:var(--text-copy-14)]">点过赞的公开内容会显示在这里。</p> : <ol className="account-likes-list">{likes.items.map((item) => <li key={`${item.kind}-${item.slug}`}><div><span>{contentLabel(item.kind)}</span><Link to={contentPath(item.kind, item.slug)}>{item.title}</Link></div><time dateTime={item.likedAt}>{formatDate(item.likedAt, true)}</time></li>)}</ol>}

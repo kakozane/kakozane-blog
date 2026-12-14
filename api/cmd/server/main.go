@@ -102,6 +102,12 @@ func run() error {
 		return fmt.Errorf("create media directory: %w", err)
 	}
 	mediaService := service.NewMediaService(mediaRepo)
+	visitorCardRepo, err := repository.NewVisitorCardRepository(db, redisClient, cfg.Media.Directory)
+	if err != nil {
+		return fmt.Errorf("create visitor card directory: %w", err)
+	}
+	visitorCardService := service.NewVisitorCardService(visitorCardRepo, userRepo, cfg.Renderer.URL)
+	userService.SetVisitorCardService(visitorCardService)
 	siteRepo := repository.NewSiteRepository(db)
 	siteService := service.NewSiteService(siteRepo, eventService)
 	feedService := service.NewFeedService(contentRepo, siteRepo, pageRepo)
@@ -118,11 +124,12 @@ func run() error {
 	monitorCtx, stopMonitor := context.WithCancel(context.Background())
 	monitorDone := make(chan struct{})
 	go func() { defer close(monitorDone); monitorService.Run(monitorCtx) }()
-	defer func() { stopMonitor(); <-monitorDone }()
+	visitorCardDone := visitorCardService.StartWorkers(monitorCtx, 2)
+	defer func() { stopMonitor(); <-monitorDone; <-visitorCardDone }()
 
 	server := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Server.Port)),
-		Handler:           router.New(cfg.Server.SwaggerEnabled, handler.NewHealthHandler(healthService), handler.NewAuthHandler(authService, cfg.Auth.SSOSites), handler.NewContentHandler(contentService), handler.NewUserHandler(userService), handler.NewRoleHandler(roleService), handler.NewCommentHandler(commentService), handler.NewLikeHandler(likeService, authService), handler.NewEventHandler(eventService), handler.NewFriendHandler(friendService), handler.NewProjectHandler(projectService), handler.NewPageHandler(pageService), handler.NewSayHandler(sayService), handler.NewMediaHandler(mediaService), handler.NewSiteHandler(siteService), handler.NewFeedHandler(feedService, sayService), passwordTransport, handler.NewMonitorHandler(monitorService)),
+		Handler:           router.New(cfg.Server.SwaggerEnabled, handler.NewHealthHandler(healthService), handler.NewAuthHandler(authService, cfg.Auth.SSOSites), handler.NewContentHandler(contentService), handler.NewUserHandler(userService), handler.NewRoleHandler(roleService), handler.NewVisitorCardHandler(visitorCardService), handler.NewCommentHandler(commentService), handler.NewLikeHandler(likeService, authService), handler.NewEventHandler(eventService), handler.NewFriendHandler(friendService), handler.NewProjectHandler(projectService), handler.NewPageHandler(pageService), handler.NewSayHandler(sayService), handler.NewMediaHandler(mediaService), handler.NewSiteHandler(siteService), handler.NewFeedHandler(feedService, sayService), passwordTransport, handler.NewMonitorHandler(monitorService)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	shutdownCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

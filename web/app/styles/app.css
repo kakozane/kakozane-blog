@@ -650,3 +650,12 @@ li[data-type="taskItem"] > div { @apply flex-1; }
 .auth-code-row input { @apply flex-1 min-w-0; }
 .auth-code-row button { @apply [flex-shrink:0] py-0 px-3 [border:1px_solid_var(--border)] rounded-[6px] text-foreground bg-muted text-[length:var(--text-copy-13)]; }
 .auth-code-row button:disabled { @apply cursor-not-allowed opacity-[.55]; }
+
+.account-visitor-card .visitor-card-intro { @apply mt-0 mb-4 text-muted-foreground text-[length:var(--text-copy-14)]; }
+.visitor-card-status { @apply my-3 py-2.5 px-3.5 [border:1px_solid_var(--border)] rounded-[6px] bg-muted text-foreground text-[length:var(--text-copy-14)]; }
+.visitor-card-status.is-error { @apply text-[var(--destructive)]; }
+.visitor-card-preview-box { @apply my-4 p-3 [border:1px_solid_var(--border)] rounded-[10px] bg-muted; }
+.visitor-card-preview-box img { @apply block w-full h-auto rounded-[6px] aspect-[1122/793] object-cover; }
+.visitor-card-meta { @apply flex flex-wrap gap-x-5 gap-y-1 mt-3 text-muted-foreground text-[length:var(--text-copy-13)]; }
+.visitor-card-actions { @apply flex flex-wrap items-center gap-3 mt-4; }
+.visitor-card-download-link { @apply inline-flex items-center justify-center py-2.5 px-4 [border:1px_solid_var(--border)] rounded-[6px] text-foreground bg-muted text-[length:var(--text-copy-14)] no-underline hover:bg-background; }

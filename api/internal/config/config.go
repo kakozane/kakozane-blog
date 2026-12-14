@@ -40,6 +40,9 @@ type Config struct {
 	Media struct {
 		Directory string `yaml:"directory"`
 	} `yaml:"media"`
+	Renderer struct {
+		URL string `yaml:"url"`
+	} `yaml:"renderer"`
 }
 
 func Load(path string) (Config, error) {
@@ -65,6 +68,9 @@ func Load(path string) (Config, error) {
 	}
 	if value := os.Getenv("BLOG_MEDIA_DIRECTORY"); value != "" {
 		cfg.Media.Directory = value
+	}
+	if value := os.Getenv("BLOG_RENDERER_URL"); value != "" {
+		cfg.Renderer.URL = value
 	}
 	if cfg.Media.Directory == "" {
 		cfg.Media.Directory = "uploads"

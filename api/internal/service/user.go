@@ -18,13 +18,18 @@ var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,64}$`)
 var ErrRegistrationRateLimited = errors.New("registration rate limited")
 
 type UserService struct {
-	repo     *repository.UserRepository
-	roleRepo *repository.RoleRepository
-	email    *RegistrationEmail
+	repo        *repository.UserRepository
+	roleRepo    *repository.RoleRepository
+	email       *RegistrationEmail
+	visitorCard *VisitorCardService
 }
 
 func NewUserService(repo *repository.UserRepository, roleRepo *repository.RoleRepository, email *RegistrationEmail) *UserService {
 	return &UserService{repo: repo, roleRepo: roleRepo, email: email}
+}
+
+func (s *UserService) SetVisitorCardService(vc *VisitorCardService) {
+	s.visitorCard = vc
 }
 
 func (s *UserService) List(ctx context.Context, page, pageSize int, query string) ([]model.User, int64, error) {
@@ -78,7 +83,11 @@ func (s *UserService) Register(ctx context.Context, input model.RegistrationInpu
 	}
 	input.Role = "reader"
 	user, err := s.repo.CreateRegistered(ctx, input.UserInput, hash, email)
-	return user, contentWriteError(err)
+	if err != nil {
+		return user, contentWriteError(err)
+	}
+	s.visitorCard.EnqueueUserBestEffort(ctx, user.ID)
+	return user, nil
 }
 
 func (s *UserService) Update(ctx context.Context, id int64, input model.UserUpdate) (model.User, error) {
@@ -129,7 +138,12 @@ func (s *UserService) UpdateProfile(ctx context.Context, id int64, displayName s
 	if id < 1 || !validDisplayName(displayName) {
 		return model.User{}, ErrInvalidInput
 	}
-	return s.repo.UpdateProfile(ctx, id, displayName)
+	user, err := s.repo.UpdateProfile(ctx, id, displayName)
+	if err != nil {
+		return user, err
+	}
+	s.visitorCard.RefreshExistingBestEffort(ctx, user.ID)
+	return user, nil
 }
 
 func (s *UserService) ChangePassword(ctx context.Context, id int64, oldPassword, newPassword string) error {

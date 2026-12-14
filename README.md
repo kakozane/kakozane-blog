@@ -6,10 +6,10 @@
 
 | 区域 | 已实现 |
 | --- | --- |
-| 前台 | SSR 首页、统一文章列表（包含历史手记和思考）、文章详情、按年月归档、分类与标签、搜索、RSS 订阅、评论点赞、友链、项目、关于与自定义页面；历史内容链接保留。 |
-| 读者 | 注册、登录、退出、修改昵称和密码、文章/手记/思考点赞与个人喜欢列表、评论与回复；新评论需审核。 |
-| 后台 | 统一文章管理与富文本编辑器、版本历史、回收站、本地及云端草稿、Markdown 导入导出、前台预览、分类标签、用户与角色菜单权限、评论审核、冬日访客卡片生成（Canvas 绘制，可下载 PNG/PDF）、媒体库、页面、友链、项目及站点设置。 |
-| 后端 | MySQL、Redis 会话/限流/发布通知、Argon2id 密码哈希、自动迁移、路由/处理器/服务/仓库分层与手动依赖注入。 |
+| 前台 | SSR 首页、统一文章列表（包含历史手记和思考）、文章详情、按年月归档、分类与标签、搜索、RSS 订阅、评论点赞、友链、项目、关于、个人冬日访客卡片预览与 PNG/PDF 下载与自定义页面；历史内容链接保留。 |
+| 读者 | 注册、登录、退出、修改昵称和密码、文章/手记/思考点赞与个人喜欢列表、个人访客卡片生成与下载、评论与回复；新评论需审核。 |
+| 后台 | 统一文章管理与富文本编辑器、版本历史、回收站、本地及云端草稿、Markdown 导入导出、前台预览、分类标签、用户与角色菜单权限、评论审核、冬日访客卡片管理（服务端模板编辑、实时预览、Node 真实校对、批量队列发放与本地 Canvas 绘制）、媒体库、页面、友链、项目及站点设置。 |
+| 后端 | MySQL、Redis 会话/限流/队列/发布通知、Argon2id 密码哈希、自动迁移、Node 无头浏览器渲染服务、路由/处理器/服务/仓库分层与手动依赖注入。 |
 
 ## 文件与目录
 
@@ -41,6 +41,7 @@
 | `admin/src/api/`、`types/` | 后台请求函数和模块化 TypeScript 类型。 |
 | `admin/src/hooks/useDraftBackup.ts`、`lib/local-draft.ts` | 编辑器本地草稿自动备份与恢复，按管理员及内容 ID 隔离。 |
 | `admin/src/main.tsx`、`App.tsx`、`index.css` | React 入口、根组件和后台基础样式。 |
+| `renderer/src/server.js`、`renderer/Dockerfile` | 独立 Node + Express + `puppeteer-core` 无头渲染服务，提供访客卡片截图与 A4 PDF 导出。 |
 | 两个前端的 `package.json`、`pnpm-lock.yaml`、`tsconfig*.json` | 脚本、依赖锁定版本和类型检查配置。 |
 
 配置放在 `api/`，因为数据库密码仅由后端读取。Git 与 Docker 构建上下文会排除 `api/config.yaml`、`api/bootstrap-admin.txt`、依赖和构建产物。
@@ -369,7 +370,7 @@ Actions → **Build and deploy blog → Run workflow** 的 `service` 可选：
 | Variable | `DEPLOY_PORT` | `22` |
 | Variable | `DEPLOY_USER` | 推荐部署专用用户；使用 Docker 权限等同拥有主机高权限 |
 
-ACR 创建 `blog-api`、`blog-web`、`blog-proxy` 三个仓库，分别对应 `api/Dockerfile`、`web/Dockerfile`、`Dockerfile.proxy`。镜像以 Git commit SHA 标记，服务器分别记录 api/web/proxy 的版本，未选中服务保留原来的镜像。服务器需预先配置只读拉取凭据。数据库密码和生产 YAML 留在服务器，不打包进镜像、不提交 Git。
+ACR 创建 `blog-api`、`blog-web`、`blog-proxy`、`blog-renderer` 四个仓库，分别对应 `api/Dockerfile`、`web/Dockerfile`、`Dockerfile.proxy`、`renderer/Dockerfile`。镜像以 Git commit SHA 标记，服务器分别记录 api/web/proxy/renderer 的版本，未选中服务保留原来的镜像。服务器需预先配置只读拉取凭据。数据库密码和生产 YAML 留在服务器，不打包进镜像、不提交 Git。
 
 ### Workflow 要完成的步骤
 
@@ -398,7 +399,7 @@ ACR 创建 `blog-api`、`blog-web`、`blog-proxy` 三个仓库，分别对应 `a
 | `deploy/Caddyfile` | 容器内 HTTP 入口，由宝塔 Nginx 处理外部 HTTPS。 |
 | `deploy/release.sh` | 拉取镜像、备份、初始化管理员、更新服务并检查健康。 |
 
-服务器目录是 `/opt/blog`：`config.yaml` 保存生产配置，`state/bootstrap-admin.txt` 保存首次管理员密码，`backups/` 保存更新前备份，`releases/<SHA>/` 保存对应部署文件，`.env` 用 `API_IMAGE_TAG`、`WEB_IMAGE_TAG`、`PROXY_IMAGE_TAG` 分别保存各服务最近成功版本；`current-release` 仅记录最近发布操作的提交，不能用它代替各服务镜像版本。旧版单一 `IMAGE_TAG` 会在下次成功部署时自动迁移。脚本使用文件锁避免同时部署；失败会退出并保留备份，不自动回退数据库。文件备份在服务仍运行时复制，不能替代停写后的数据库与图片一致性备份；需定期检查磁盘并将备份复制到服务器之外。
+服务器目录是 `/opt/blog`：`config.yaml` 保存生产配置，`state/bootstrap-admin.txt` 保存首次管理员密码，`backups/` 保存更新前备份，`releases/<SHA>/` 保存对应部署文件，`.env` 用 `API_IMAGE_TAG`、`WEB_IMAGE_TAG`、`PROXY_IMAGE_TAG`、`RENDERER_IMAGE_TAG` 分别保存各服务最近成功版本；`current-release` 仅记录最近发布操作的提交，不能用它代替各服务镜像版本。旧版单一 `IMAGE_TAG` 会在下次成功部署时自动迁移。脚本使用文件锁避免同时部署；失败会退出并保留备份，不自动回退数据库。文件备份在服务仍运行时复制，不能替代停写后的数据库与图片一致性备份；需定期检查磁盘并将备份复制到服务器之外。
 
 当前 ACR 登录域名是 `crpi-hbv9ky04safnech7.cn-beijing.personal.cr.aliyuncs.com`，命名空间为 `retniw`。服务端已配置 ACR 登录、独立部署 SSH 公钥和后端生产配置。GitHub 使用 `production` 环境 Secrets；`ENABLE_AUTO_DEPLOY` 是**仓库级** Variable，不能放在 environment 中，因为部署 job 的 if 在环境变量可用前就会求值。
 

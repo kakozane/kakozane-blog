@@ -10,13 +10,14 @@ SERVICES = {
     'api': {'image': 'blog-api', 'context': './api', 'file': './api/Dockerfile'},
     'web': {'image': 'blog-web', 'context': './web', 'file': './web/Dockerfile'},
     'proxy': {'image': 'blog-proxy', 'context': '.', 'file': './Dockerfile.proxy'},
+    'renderer': {'image': 'blog-renderer', 'context': './renderer', 'file': './renderer/Dockerfile'},
 }
 SHARED = {'deploy/compose.yaml', 'deploy/release.sh', 'scripts/plan-release.py'}
 
 
 def affected(service, paths):
-    roots = {'api': ('api/',), 'web': ('web/',), 'proxy': ('admin/',)}
-    extra = {'api': set(), 'web': set(), 'proxy': {'Dockerfile.proxy', 'Caddyfile', 'deploy/Caddyfile', '.dockerignore'}}
+    roots = {'api': ('api/',), 'web': ('web/',), 'proxy': ('admin/',), 'renderer': ('renderer/',)}
+    extra = {'api': set(), 'web': set(), 'proxy': {'Dockerfile.proxy', 'Caddyfile', 'deploy/Caddyfile', '.dockerignore'}, 'renderer': set()}
     return any(p in SHARED or p in extra[service] or p.startswith(roots[service]) for p in paths)
 
 

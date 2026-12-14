@@ -7,7 +7,7 @@ import (
 	"github.com/kakozane/kakozane-blog/api/internal/service"
 )
 
-func New(swaggerEnabled bool, healthHandler *handler.HealthHandler, authHandler *handler.AuthHandler, contentHandler *handler.ContentHandler, userHandler *handler.UserHandler, roleHandler *handler.RoleHandler, commentHandler *handler.CommentHandler, likeHandler *handler.LikeHandler, eventHandler *handler.EventHandler, friendHandler *handler.FriendHandler, projectHandler *handler.ProjectHandler, pageHandler *handler.PageHandler, sayHandler *handler.SayHandler, mediaHandler *handler.MediaHandler, siteHandler *handler.SiteHandler, feedHandler *handler.FeedHandler, passwordTransport *handler.PasswordTransport, monitor *handler.MonitorHandler) *gin.Engine {
+func New(swaggerEnabled bool, healthHandler *handler.HealthHandler, authHandler *handler.AuthHandler, contentHandler *handler.ContentHandler, userHandler *handler.UserHandler, roleHandler *handler.RoleHandler, visitorCardHandler *handler.VisitorCardHandler, commentHandler *handler.CommentHandler, likeHandler *handler.LikeHandler, eventHandler *handler.EventHandler, friendHandler *handler.FriendHandler, projectHandler *handler.ProjectHandler, pageHandler *handler.PageHandler, sayHandler *handler.SayHandler, mediaHandler *handler.MediaHandler, siteHandler *handler.SiteHandler, feedHandler *handler.FeedHandler, passwordTransport *handler.PasswordTransport, monitor *handler.MonitorHandler) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Logger(), monitor.Middleware, gin.Recovery())
 	registerSwagger(r, swaggerEnabled || gin.Mode() != gin.ReleaseMode)
@@ -37,6 +37,11 @@ func New(swaggerEnabled bool, healthHandler *handler.HealthHandler, authHandler 
 	frontProfile.GET("/notifications", commentHandler.Notifications)
 	frontProfile.PUT("/notifications/:id/read", commentHandler.ReadNotification)
 	frontProfile.GET("/likes", likeHandler.Mine)
+	if visitorCardHandler != nil {
+		frontProfile.GET("/visitor-card", visitorCardHandler.MyCard)
+		frontProfile.POST("/visitor-card/generate", visitorCardHandler.GenerateMyCard)
+		frontProfile.GET("/visitor-card/file", visitorCardHandler.DownloadMyCard)
+	}
 	api.GET("/posts", contentHandler.ListPosts)
 	api.GET("/posts/:slug", contentHandler.GetPost)
 	api.GET("/posts/:slug/related", contentHandler.RelatedPosts)
@@ -117,6 +122,15 @@ func New(swaggerEnabled bool, healthHandler *handler.HealthHandler, authHandler 
 	admin.PUT("/users/:id", authHandler.RequirePermission(model.PermMenuUsers), userHandler.Update)
 	admin.POST("/users/:id/reset-password", authHandler.RequirePermission(model.PermMenuUsers), passwordTransport.RequireEncrypted, userHandler.ResetPassword)
 	admin.DELETE("/users/:id", authHandler.RequirePermission(model.PermMenuUsers), userHandler.Delete)
+	if visitorCardHandler != nil {
+		admin.GET("/visitor-card/template", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.GetTemplate)
+		admin.PUT("/visitor-card/template", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.SaveTemplate)
+		admin.POST("/visitor-card/preview-html", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.PreviewHTML)
+		admin.POST("/visitor-card/proof", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.RenderProof)
+		admin.GET("/visitor-cards", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.ListCards)
+		admin.POST("/visitor-cards/generate", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.AdminGenerate)
+		admin.GET("/visitor-cards/:id/file", authHandler.RequirePermission(model.PermMenuVisitorCard), visitorCardHandler.AdminDownloadFile)
+	}
 	admin.GET("/permissions", authHandler.RequirePermission(model.PermMenuRoles), roleHandler.Permissions)
 	admin.GET("/roles", authHandler.RequirePermission(model.PermMenuRoles, model.PermMenuUsers), roleHandler.List)
 	admin.POST("/roles", authHandler.RequirePermission(model.PermMenuRoles), roleHandler.Create)
@@ -128,8 +142,8 @@ func New(swaggerEnabled bool, healthHandler *handler.HealthHandler, authHandler 
 	admin.PUT("/comments/:id/status", authHandler.RequirePermission(model.PermMenuComments), commentHandler.SetStatus)
 	admin.PUT("/comments/:id/pin", authHandler.RequirePermission(model.PermMenuComments), commentHandler.SetPinned)
 	admin.DELETE("/comments/:id", authHandler.RequirePermission(model.PermMenuComments), commentHandler.Delete)
-	admin.GET("/media", authHandler.RequirePermission(model.PermMenuMedia), mediaHandler.List)
-	admin.POST("/media", authHandler.RequirePermission(model.PermMenuMedia, model.PermMenuPosts, model.PermMenuPages), mediaHandler.Upload)
+	admin.GET("/media", authHandler.RequirePermission(model.PermMenuMedia, model.PermMenuVisitorCard), mediaHandler.List)
+	admin.POST("/media", authHandler.RequirePermission(model.PermMenuMedia, model.PermMenuPosts, model.PermMenuPages, model.PermMenuVisitorCard), mediaHandler.Upload)
 	admin.DELETE("/media/:id", authHandler.RequirePermission(model.PermMenuMedia), mediaHandler.Delete)
 	admin.PUT("/site", authHandler.RequirePermission(model.PermMenuSettings), siteHandler.Update)
 	admin.GET("/friends", authHandler.RequirePermission(model.PermMenuFriends), friendHandler.AdminList)

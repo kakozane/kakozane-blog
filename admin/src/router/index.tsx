@@ -43,7 +43,7 @@ export const router = createBrowserRouter([
       { path: 'users', lazy: async () => { const Users = (await import('../pages/Users')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.USERS}><Users /></RequirePermission> } } },
       { path: 'roles', lazy: async () => { const Roles = (await import('../pages/Roles')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.ROLES}><Roles /></RequirePermission> } } },
       { path: 'profile', lazy: async () => ({ Component: (await import('../pages/Profile')).default }) },
-      { path: 'visitor-card', lazy: async () => { const VisitorCard = (await import('../pages/VisitorCard')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.VISITOR_CARD}><VisitorCard /></RequirePermission> } } },
+      { path: 'visitor-card', lazy: async () => { const VisitorCard = (await import('../pages/VisitorCardConsole')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.VISITOR_CARD}><VisitorCard /></RequirePermission> } } },
       { path: 'comments', lazy: async () => { const Comments = (await import('../pages/Comments')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.COMMENTS}><Comments /></RequirePermission> } } },
       { path: 'media', lazy: async () => { const Media = (await import('../pages/Media')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.MEDIA}><Media /></RequirePermission> } } },
       { path: 'friends', lazy: async () => { const Friends = (await import('../pages/Friends')).default; return { Component: () => <RequirePermission permission={PERMISSIONS.FRIENDS}><Friends /></RequirePermission> } } },

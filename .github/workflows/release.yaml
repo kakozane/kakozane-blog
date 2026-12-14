@@ -13,10 +13,10 @@ on:
     inputs:
       # 自动模式对比线上版本；手动模式可指定一个服务或全部。
       service:
-        description: '服务：auto 自动检测；proxy 为管理后台和 Caddy'
+        description: '服务：auto 自动检测；proxy 为管理后台和 Caddy；renderer 为 Node 无头卡片渲染'
         type: choice
         default: auto
-        options: [auto, all, api, web, proxy]
+        options: [auto, all, api, web, proxy, renderer]
       # 不勾选时不会主动请求部署，但 ENABLE_AUTO_DEPLOY=true 仍会允许部署。
       deploy:
         description: '构建后部署到生产服务器'
@@ -73,7 +73,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
           # 只读取版本字段；不能输出整个服务器 .env，更不能将它作为 Shell 脚本执行。
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "if test -f /opt/blog/.env; then sed -n -E '/^(IMAGE_TAG|API_IMAGE_TAG|WEB_IMAGE_TAG|PROXY_IMAGE_TAG)=[0-9a-f]{40}$/p' /opt/blog/.env; fi" > deployed-versions.env
+            "if test -f /opt/blog/.env; then sed -n -E '/^(IMAGE_TAG|API_IMAGE_TAG|WEB_IMAGE_TAG|PROXY_IMAGE_TAG|RENDERER_IMAGE_TAG)=[0-9a-f]{40}$/p' /opt/blog/.env; fi" > deployed-versions.env
       - name: Select services
         id: select
         env:
@@ -121,7 +121,7 @@ jobs:
       # 一个镜像失败时，其余镜像继续构建，便于一次看到所有构建结果。
       # 但部署任务仍需选中的镜像全部成功才会继续。
       fail-fast: false
-      # Python 输出动态矩阵：api=Go，web=SSR 前台，proxy=后台静态文件+Caddy。
+      # Python 输出动态矩阵：api=Go，web=SSR 前台，proxy=后台静态文件+Caddy，renderer=Node 无头渲染。
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       # 每个矩阵任务使用独立 Runner，因此都需要检出代码、安装构建工具并登录 ACR。
@@ -190,7 +190,7 @@ jobs:
         run: |
           # SHA 会被拼入远程路径和命令，先限制为 40 位十六进制字符串。
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$SERVICES" =~ ^(api|web|proxy)(,(api|web|proxy))*$ ]]
+          [[ "$SERVICES" =~ ^(api|web|proxy|renderer)(,(api|web|proxy|renderer))*$ ]]
           target="$DEPLOY_USER@$DEPLOY_HOST"
           # BatchMode 禁止交互式密码提示；StrictHostKeyChecking 强制核对主机公钥。
           # ssh 使用小写 -p 指定端口，scp 使用大写 -P。

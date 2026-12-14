@@ -44,8 +44,11 @@ with tempfile.TemporaryDirectory() as temp:
     git('reset', '--hard', go)
     admin = commit('admin/src/main.ts', 'admin change')
     assert plan.select('auto', versions, admin) == ['api', 'proxy']  # 未上线的 Go 不能遗漏。
-    mixed = {'API_IMAGE_TAG': go, 'WEB_IMAGE_TAG': base, 'PROXY_IMAGE_TAG': admin}
+    mixed = {'API_IMAGE_TAG': go, 'WEB_IMAGE_TAG': base, 'PROXY_IMAGE_TAG': admin, 'RENDERER_IMAGE_TAG': admin}
     assert plan.select('auto', mixed, admin) == []
+    rend = commit('renderer/src/server.js', 'renderer change')
+    assert plan.select('auto', mixed, rend) == ['renderer']
+    git('reset', '--hard', admin)
     web = commit('web/app.ts', 'web change')
     assert plan.select('auto', mixed, web) == ['web']
     docs = commit('README.md', 'docs only')
@@ -79,7 +82,7 @@ fi
     script = (ROOT / 'deploy/release.sh').read_text().replace('cd /opt/blog', 'cd "$TEST_DEPLOY_DIR"', 1)
     runner = Path(temp) / 'release-test.sh'
     runner.write_text(script)
-    for selected in ['api', 'web', 'proxy', 'api,web,proxy']:
+    for selected in ['api', 'web', 'proxy', 'renderer', 'api,web,proxy,renderer']:
         site = Path(temp) / selected
         stage = site / 'releases' / web
         stage.mkdir(parents=True)

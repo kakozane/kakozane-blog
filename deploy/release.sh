@@ -7,8 +7,8 @@ flock -n 9 || { echo '另一部署正在运行'; exit 1; }
 tag=${1:?需要提交 SHA}
 [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || { echo '无效 SHA'; exit 1; }
 # 第二个参数由计划任务生成；只允许这三个服务名，默认全量兼容旧调用。
-selection=${2:-api,web,proxy}
-[[ "$selection" =~ ^(api|web|proxy)(,(api|web|proxy))*$ ]] || { echo '无效服务列表'; exit 1; }
+selection=${2:-api,web,proxy,renderer}
+[[ "$selection" =~ ^(api|web|proxy|renderer)(,(api|web|proxy|renderer))*$ ]] || { echo '无效服务列表'; exit 1; }
 IFS=, read -r -a services <<< "$selection"
 # 读取上次成功版本；兼容旧版只有 IMAGE_TAG 的 .env，绝不 source 配置文件。
 version() {
@@ -22,17 +22,20 @@ legacy=$(version IMAGE_TAG)
 export API_IMAGE_TAG="$(version API_IMAGE_TAG)"
 export WEB_IMAGE_TAG="$(version WEB_IMAGE_TAG)"
 export PROXY_IMAGE_TAG="$(version PROXY_IMAGE_TAG)"
+export RENDERER_IMAGE_TAG="$(version RENDERER_IMAGE_TAG)"
 API_IMAGE_TAG=${API_IMAGE_TAG:-$legacy}
 WEB_IMAGE_TAG=${WEB_IMAGE_TAG:-$legacy}
 PROXY_IMAGE_TAG=${PROXY_IMAGE_TAG:-$legacy}
+RENDERER_IMAGE_TAG=${RENDERER_IMAGE_TAG:-$legacy}
 for service in "${services[@]}"; do
   case "$service" in
     api) API_IMAGE_TAG=$tag ;;
     web) WEB_IMAGE_TAG=$tag ;;
     proxy) PROXY_IMAGE_TAG=$tag ;;
+    renderer) RENDERER_IMAGE_TAG=$tag ;;
   esac
 done
-for value in "$API_IMAGE_TAG" "$WEB_IMAGE_TAG" "$PROXY_IMAGE_TAG"; do
+for value in "$API_IMAGE_TAG" "$WEB_IMAGE_TAG" "$PROXY_IMAGE_TAG" "$RENDERER_IMAGE_TAG"; do
   [[ "$value" =~ ^[0-9a-f]{40}$ ]] || { echo '首次部署需要选择 all'; exit 1; }
 done
 export ACR_REGISTRY=crpi-hbv9ky04safnech7.cn-beijing.personal.cr.aliyuncs.com
@@ -75,8 +78,8 @@ for url in http://127.0.0.1:6325/api/v1/health http://127.0.0.1:6325/ http://127
     --retry 6 --retry-delay 3 --retry-connrefused "$url" >/dev/null
 done
 # 每个服务分别记录镜像版本；current-release 只表示最近一次发布操作的提交。
-printf 'ACR_REGISTRY=%s\nACR_NAMESPACE=%s\nAPI_IMAGE_TAG=%s\nWEB_IMAGE_TAG=%s\nPROXY_IMAGE_TAG=%s\n' \
-  "$ACR_REGISTRY" "$ACR_NAMESPACE" "$API_IMAGE_TAG" "$WEB_IMAGE_TAG" "$PROXY_IMAGE_TAG" > .env.next
+printf 'ACR_REGISTRY=%s\nACR_NAMESPACE=%s\nAPI_IMAGE_TAG=%s\nWEB_IMAGE_TAG=%s\nPROXY_IMAGE_TAG=%s\nRENDERER_IMAGE_TAG=%s\n' \
+  "$ACR_REGISTRY" "$ACR_NAMESPACE" "$API_IMAGE_TAG" "$WEB_IMAGE_TAG" "$PROXY_IMAGE_TAG" "$RENDERER_IMAGE_TAG" > .env.next
 mv .env.next .env
 printf '%s\n' "$tag" > current-release
 printf 'Deployment healthy: %s\n' "$tag"
