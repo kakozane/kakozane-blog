@@ -58,11 +58,19 @@ func run() error {
 	mySQLConfig.DBName = cfg.MySQL.Database
 	mySQLConfig.ParseTime = true
 	mySQLConfig.ClientFoundRows = true
+	mySQLConfig.Timeout = 5 * time.Second
+	mySQLConfig.ReadTimeout = 10 * time.Second
+	mySQLConfig.WriteTimeout = 10 * time.Second
 	db, err := sql.Open("mysql", mySQLConfig.FormatDSN())
 	if err != nil {
 		return fmt.Errorf("open mysql: %w", err)
 	}
 	defer db.Close()
+	// 与其他项目共享最多 50 个数据库连接，为其他服务和运维保留余量。
+	db.SetMaxOpenConns(20)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxIdleTime(time.Minute)
+	db.SetConnMaxLifetime(5 * time.Minute)
 
 	redisClient := redis.NewClient(&redis.Options{Addr: cfg.Redis.Address, Password: cfg.Redis.Password, ContextTimeoutEnabled: true})
 	defer redisClient.Close()
